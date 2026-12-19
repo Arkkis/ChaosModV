@@ -80,6 +80,9 @@ static void _DispatchEffect(EffectDispatcher *effectDispatcher, const EffectDisp
 				// Just extend timer of existing instance of timed effect
 				alreadyExists      = true;
 				activeEffect.Timer = activeEffect.MaxTime;
+				if (!entry.Suffix.empty())
+					activeEffect.Name =
+					    (effectData.HasCustomName() ? effectData.CustomName : effectData.Name) + " " + entry.Suffix;
 
 				playEffectDispatchSound(activeEffect);
 			}

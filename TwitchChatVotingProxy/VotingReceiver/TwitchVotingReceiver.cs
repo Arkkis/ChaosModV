@@ -164,15 +164,23 @@ namespace TwitchChatVotingProxy.VotingReceiver
 
             if (m_EnableBits)
             {
+                // Display names can contain characters the game font can't draw, use the login name then
+                var cheerer = chatMessage.DisplayName;
+                if (string.IsNullOrWhiteSpace(cheerer) || !cheerer.All(char.IsAscii))
+                    cheerer = chatMessage.Username;
+
+                var text = chatMessage.Message.Trim();
                 if (chatMessage.Bits > 0)
                 {
-                    m_ChaosPipe.SendBits(chatMessage.Bits, chatMessage.DisplayName);
+                    m_ChaosPipe.SendBits(chatMessage.Bits, cheerer);
                 }
-                else if (chatMessage.IsBroadcaster && chatMessage.Message.StartsWith("!testbits ", StringComparison.OrdinalIgnoreCase)
-                    && int.TryParse(chatMessage.Message[10..].Trim(), out int testBits) && testBits > 0)
+                else if (chatMessage.IsBroadcaster && text.StartsWith("!testbits ", StringComparison.OrdinalIgnoreCase))
                 {
                     // Lets the broadcaster simulate a cheer without spending bits
-                    m_ChaosPipe.SendBits(testBits, chatMessage.DisplayName);
+                    if (int.TryParse(text[10..].Trim(), out int testBits) && testBits > 0)
+                        m_ChaosPipe.SendBits(testBits, cheerer);
+
+                    return;
                 }
             }
 

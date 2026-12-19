@@ -94,6 +94,10 @@ namespace ConfigApp
                 effectconf_exclude_voting_enable_title.Visibility = Visibility.Hidden;
                 effectconf_exclude_voting_state.Visibility = Visibility.Hidden;
                 effectconf_exclude_voting_state.SelectedIndex = 0;
+
+                effectconf_bits_cost_title.Visibility = Visibility.Hidden;
+                effectconf_bits_cost.Visibility = Visibility.Hidden;
+                effectconf_bits_cost.Text = "";
             }
 
             /* Shortcut */

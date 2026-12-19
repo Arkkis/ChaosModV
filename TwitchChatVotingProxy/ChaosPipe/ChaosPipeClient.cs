@@ -33,6 +33,9 @@ namespace TwitchChatVotingProxy.ChaosPipe
         private Task<string?>? m_ReadPipeTask = null;
 
         private readonly CancellationTokenSource m_CancellationTokenSource = new();
+        private readonly object m_PipeWriteLock = new();
+        // Cheers are queued and written by the pipe tick so the chat thread never blocks on the pipe
+        private readonly System.Collections.Concurrent.ConcurrentQueue<string> m_BitsQueue = new();
         private class PipeMessage
         {
             public string? Identifier { get; set; } = null;
@@ -185,6 +188,8 @@ namespace TwitchChatVotingProxy.ChaosPipe
             try
             {
                 SendHeartBeat();
+                while (m_BitsQueue.TryDequeue(out var bitsMessage))
+                    SendMessageToPipe(bitsMessage);
                 ReadPipe();
             }
             catch (Exception exception)
@@ -246,10 +251,13 @@ namespace TwitchChatVotingProxy.ChaosPipe
         /// <param name="message">Message to be sent</param>
         public void SendMessageToPipe(string message)
         {
-            if (m_Pipe.IsConnected)
+            lock (m_PipeWriteLock)
             {
-                m_PipeWriter?.Write($"{message}\0");
-                m_Pipe.WaitForPipeDrain();
+                if (m_Pipe.IsConnected)
+                {
+                    m_PipeWriter?.Write($"{message}\0");
+                    m_Pipe.WaitForPipeDrain();
+                }
             }
         }
         /// <summary>
@@ -301,7 +309,7 @@ namespace TwitchChatVotingProxy.ChaosPipe
         public void SendBits(int bits, string username)
         {
             m_Logger.Information($"Forwarding cheer of {bits} bits from {username} to mod");
-            SendMessageToPipe(JsonConvert.SerializeObject(new BitsObject(bits, username)));
+            m_BitsQueue.Enqueue(JsonConvert.SerializeObject(new BitsObject(bits, username)));
         }
         /// <summary>
         /// Sends an error message to the mod and stops voting mode

@@ -11,9 +11,11 @@
 #include "Util/OptionsManager.h"
 #include "Util/ScriptText.h"
 
+#include <algorithm>
 #include <json.hpp>
 
 #define BUFFER_SIZE 256
+#define BITS_HARD_MAX_EFFECTS_PER_CHEER 100
 #define VOTING_PROXY_START_ARGS L"chaosmod\\TwitchChatVotingProxy.exe --startProxy"
 
 Voting::Voting() : Component()
@@ -101,6 +103,8 @@ void Voting::OnRun()
 	if (m_LastVotesFetchTime < curTick - 500)
 	{
 		m_LastVotesFetchTime = curTick;
+
+		DispatchPendingBitsEffects();
 
 		if (m_IsVotingRunning && m_VotingMode == VotingMode::Percentage && m_OverlayMode == OverlayMode::OverlayIngame)
 		{
@@ -459,33 +463,116 @@ void Voting::HandleBits(int bits, const std::string &userName)
 	auto suffix = userName.empty() ? (std::ostringstream() << "(" << bits << " bits)").str()
 	                               : (std::ostringstream() << "(" << userName << ", " << bits << " bits)").str();
 
+	const auto &filteredEffects = GetFilteredEnabledEffects();
+
 	// An exact match on an effect's bits cost dispatches that effect (random pick if several share the cost)
-	std::vector<EffectIdentifier> exactMatches;
-	for (const auto &effectData : GetFilteredEnabledEffects())
-		if (effectData->BitsCost > 0 && effectData->BitsCost == bits)
-			exactMatches.push_back(effectData->Id);
+	std::vector<EffectIdentifier> exactMatches, availableMatches;
+	for (const auto &[effectId, effectData] : g_EnabledEffects)
+	{
+		if (effectData.BitsCost != bits || effectData.IsHidden() || effectData.IsMeta() || effectData.IsUtility())
+			continue;
+
+		exactMatches.push_back(effectId);
+		if (std::find(filteredEffects.begin(), filteredEffects.end(), &effectData) != filteredEffects.end())
+			availableMatches.push_back(effectId);
+	}
 
 	if (!exactMatches.empty())
 	{
-		const auto &effectId =
-		    exactMatches[g_RandomNoDeterm.GetRandomInt(0, static_cast<int>(exactMatches.size()) - 1)];
-		LOG("Bits: " << userName << " cheered " << bits << ", dispatching " << effectId.Id());
-		GetComponent<EffectDispatcher>()->DispatchEffect(effectId, EffectDispatcher::DispatchEffectFlag_None, suffix);
+		if (!availableMatches.empty())
+		{
+			const auto &effectId =
+			    availableMatches[g_RandomNoDeterm.GetRandomInt(0, static_cast<int>(availableMatches.size()) - 1)];
+			LOG("Bits: " << userName << " cheered " << bits << ", dispatching " << effectId.Id());
+			GetComponent<EffectDispatcher>()->DispatchEffect(effectId, EffectDispatcher::DispatchEffectFlag_None,
+			                                                 suffix);
+		}
+		else
+		{
+			// The effect can't run right now (its condition isn't met), hold it until it can
+			const auto &effectId =
+			    exactMatches[g_RandomNoDeterm.GetRandomInt(0, static_cast<int>(exactMatches.size()) - 1)];
+			LOG("Bits: " << userName << " cheered " << bits << ", holding " << effectId.Id()
+			             << " until it is available");
+			m_PendingBitsEffects.push_back({ effectId, suffix });
+		}
 
 		return;
 	}
 
 	// Otherwise every full multiple of the random effect cost buys one random effect
-	if (m_BitsRandomEffectCost <= 0)
+	int count = m_BitsRandomEffectCost > 0 ? bits / m_BitsRandomEffectCost : 0;
+	if (count <= 0)
+	{
+		LOG("Bits: " << userName << " cheered " << bits << ", which buys no effect");
 		return;
+	}
 
-	int count = bits / m_BitsRandomEffectCost;
-	if (m_BitsMaxEffectsPerCheer > 0)
-		count = std::min(count, m_BitsMaxEffectsPerCheer);
+	count = std::min(count, m_BitsMaxEffectsPerCheer > 0
+	                            ? std::min(m_BitsMaxEffectsPerCheer, BITS_HARD_MAX_EFFECTS_PER_CHEER)
+	                            : BITS_HARD_MAX_EFFECTS_PER_CHEER);
+
+	// Pick distinct effects, the dispatcher only updates weights once the effects actually start
+	std::vector<EffectData *> choosableEffects;
+	for (auto effectData : filteredEffects)
+		if (!effectData->IsMeta() && !effectData->IsUtility() && !effectData->IsHidden())
+			choosableEffects.push_back(effectData);
+
+	count = std::min(count, static_cast<int>(choosableEffects.size()));
 
 	LOG("Bits: " << userName << " cheered " << bits << ", dispatching " << count << " random effect(s)");
 	for (int i = 0; i < count; i++)
-		GetComponent<EffectDispatcher>()->DispatchRandomEffect(EffectDispatcher::DispatchEffectFlag_None, suffix);
+	{
+		float totalWeight = 0.f;
+		for (const auto &effectData : choosableEffects)
+			totalWeight += effectData->GetEffectWeight();
+
+		float chosen = g_Random.GetRandomFloat(0.f, totalWeight);
+
+		auto chosenIt = choosableEffects.end() - 1;
+		totalWeight   = 0.f;
+		for (auto it = choosableEffects.begin(); it != choosableEffects.end(); it++)
+		{
+			totalWeight += (*it)->GetEffectWeight();
+			if (chosen <= totalWeight)
+			{
+				chosenIt = it;
+				break;
+			}
+		}
+
+		GetComponent<EffectDispatcher>()->DispatchEffect((*chosenIt)->Id, EffectDispatcher::DispatchEffectFlag_None,
+		                                                 suffix);
+		choosableEffects.erase(chosenIt);
+	}
+}
+
+void Voting::DispatchPendingBitsEffects()
+{
+	if (m_PendingBitsEffects.empty() || !ComponentExists<EffectDispatcher>())
+		return;
+
+	const auto &filteredEffects = GetFilteredEnabledEffects();
+	for (auto it = m_PendingBitsEffects.begin(); it != m_PendingBitsEffects.end();)
+	{
+		auto effectIt = g_EnabledEffects.find(it->Id);
+		if (effectIt == g_EnabledEffects.end())
+		{
+			it = m_PendingBitsEffects.erase(it);
+			continue;
+		}
+
+		if (std::find(filteredEffects.begin(), filteredEffects.end(), &effectIt->second) != filteredEffects.end())
+		{
+			GetComponent<EffectDispatcher>()->DispatchEffect(it->Id, EffectDispatcher::DispatchEffectFlag_None,
+			                                                 it->Suffix);
+			it = m_PendingBitsEffects.erase(it);
+		}
+		else
+		{
+			it++;
+		}
+	}
 }
 
 std::string Voting::GetPipeJson(std::string_view identifier, std::vector<std::string> params)

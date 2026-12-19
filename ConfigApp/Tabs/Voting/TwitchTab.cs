@@ -23,10 +23,12 @@ namespace ConfigApp.Tabs.Voting
                 m_Token.IsEnabled = state;
             if (m_EnableBits is not null)
                 m_EnableBits.IsEnabled = state;
+
+            bool bitsState = state && (m_EnableBits?.IsChecked).GetValueOrDefault();
             if (m_BitsRandomEffectCost is not null)
-                m_BitsRandomEffectCost.IsEnabled = state;
+                m_BitsRandomEffectCost.IsEnabled = bitsState;
             if (m_BitsMaxEffectsPerCheer is not null)
-                m_BitsMaxEffectsPerCheer.IsEnabled = state;
+                m_BitsMaxEffectsPerCheer.IsEnabled = bitsState;
         }
 
         protected override void InitContent()
@@ -73,12 +75,22 @@ namespace ConfigApp.Tabs.Voting
             });
             PopRow();
 
-            PushRowSpacedPair("Enable effects from bits cheers",
-                m_EnableBits = Utils.GenerateCommonCheckBox());
-            PushRowSpacedPair("Bits per random effect (0 = off)", m_BitsRandomEffectCost = Utils.GenerateCommonNumericOnlyTextBox());
+            PushRowSpacedPair("Enable effects from bits cheers", m_EnableBits = Utils.GenerateCommonCheckBox(),
+                "A cheer of exactly an effect's \"Twitch Bits Cost\" (set in that effect's settings) triggers that effect.\n" +
+                "Any other cheer buys random effects.\n" +
+                "Only cheers in chat count, bits spent on Power-ups don't.\n" +
+                "As the broadcaster, type !testbits <amount> in chat to simulate a cheer.");
+            m_EnableBits.Click += (sender, eventArgs) =>
+            {
+                SetElementsEnabled((m_EnableTwitchVoting?.IsChecked).GetValueOrDefault());
+            };
+            PushRowSpacedPair("Bits per random effect (0 = off)", m_BitsRandomEffectCost = Utils.GenerateCommonNumericOnlyTextBox(),
+                "Every full multiple buys one random effect, e.g. 50 bits at a cost of 10 gives 5 random effects.\n" +
+                "An amount that matches an effect's own bits cost triggers that effect instead.");
             PopRow();
 
-            PushRowSpacedPair("Max random effects per cheer (0 = no limit)", m_BitsMaxEffectsPerCheer = Utils.GenerateCommonNumericOnlyTextBox());
+            PushRowSpacedPair("Max random effects per cheer (up to 100)", m_BitsMaxEffectsPerCheer = Utils.GenerateCommonNumericOnlyTextBox(),
+                "Limits how many random effects a single cheer can trigger. 0 or more than 100 means 100.");
 
             SetElementsEnabled(false);
         }
@@ -97,7 +109,10 @@ namespace ConfigApp.Tabs.Voting
             if (m_Token is not null)
                 m_Token.Password = OptionsManager.VotingFile.ReadValue<string>("TwitchChannelOAuth");
             if (m_EnableBits is not null)
+            {
                 m_EnableBits.IsChecked = OptionsManager.VotingFile.ReadValue("TwitchBitsEnable", false);
+                SetElementsEnabled((m_EnableTwitchVoting?.IsChecked).GetValueOrDefault());
+            }
             if (m_BitsRandomEffectCost is not null)
                 m_BitsRandomEffectCost.Text = $"{OptionsManager.VotingFile.ReadValue("TwitchBitsRandomEffectCost", 100)}";
             if (m_BitsMaxEffectsPerCheer is not null)
@@ -111,8 +126,11 @@ namespace ConfigApp.Tabs.Voting
             OptionsManager.VotingFile.WriteValue("TwitchUserName", m_UserName?.Text);
             OptionsManager.VotingFile.WriteValue("TwitchChannelOAuth", m_Token?.Password);
             OptionsManager.VotingFile.WriteValue("TwitchBitsEnable", m_EnableBits?.IsChecked);
-            OptionsManager.VotingFile.WriteValueAsInt("TwitchBitsRandomEffectCost", m_BitsRandomEffectCost?.Text);
-            OptionsManager.VotingFile.WriteValueAsInt("TwitchBitsMaxEffectsPerCheer", m_BitsMaxEffectsPerCheer?.Text);
+            // An empty box means 0 (off / default limit), not "fall back to the default value"
+            OptionsManager.VotingFile.WriteValueAsInt("TwitchBitsRandomEffectCost",
+                string.IsNullOrEmpty(m_BitsRandomEffectCost?.Text) ? "0" : m_BitsRandomEffectCost.Text);
+            OptionsManager.VotingFile.WriteValueAsInt("TwitchBitsMaxEffectsPerCheer",
+                string.IsNullOrEmpty(m_BitsMaxEffectsPerCheer?.Text) ? "0" : m_BitsMaxEffectsPerCheer.Text);
         }
     }
 }

@@ -1,3 +1,10 @@
+_Fork: Twitch bits_
+* Twitch bits cheers can trigger effects (enable in ConfigApp under Voting > Twitch)
+  * A cheer of exactly an effect's "Twitch Bits Cost" (set per effect) triggers that effect
+  * Any other cheer buys one random effect per full "Bits per random effect" (e.g. 50 bits at a cost of 10 gives 5 random effects), up to the configured maximum per cheer
+  * The broadcaster can simulate a cheer with `!testbits <amount>` in chat
+  * Only chat cheers count; bits spent on Power-ups don't
+
 _v.2.2_ 
 * Added ChaosMod Installer
 * Added 2 effects

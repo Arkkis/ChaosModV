@@ -65,7 +65,15 @@ class Voting : public Component
 	int m_BitsRandomEffectCost                         = 0;
 	int m_BitsMaxEffectsPerCheer                       = 0;
 
+	struct PendingBitsEffect
+	{
+		EffectIdentifier Id;
+		std::string Suffix;
+	};
+	std::vector<PendingBitsEffect> m_PendingBitsEffects;
+
 	void HandleBits(int bits, const std::string &userName);
+	void DispatchPendingBitsEffects();
 
   public:
 	Voting();

@@ -5,10 +5,10 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         x:Class="ConfigApp.EffectConfig"
         mc:Ignorable="d"
-        Title="Effect Config" Height="400" Width="760" ResizeMode="NoResize">
+        Title="Effect Config" Height="400" Width="700" ResizeMode="NoResize">
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="430" />
+            <ColumnDefinition Width="370" />
             <ColumnDefinition Width="10" />
             <ColumnDefinition />
         </Grid.ColumnDefinitions>
@@ -64,7 +64,7 @@
         <TextBox x:Name="effectconf_effect_shortcut_input" Grid.Row="5" Grid.Column="2" Margin="40,10,0,10" AllowDrop="False" Height="20" 
                  IsUndoEnabled="False" IsReadOnly="True" PreviewKeyDown="EffectShortcutTextFieldPreviewKeyDown" HorizontalContentAlignment="Center" 
                  HorizontalAlignment="Left" Text="None" SelectionBrush="{x:Null}" MinWidth="120" IsEnabled="False" />
-        <Label Content="Twitch Bits Cost (a cheer of exactly this amount triggers this effect, empty = off)"
+        <Label x:Name="effectconf_bits_cost_title" Content="Twitch Bits Cost (exact cheer amount, empty = off)"
                Grid.Row="6" Grid.Column="0"
                HorizontalAlignment="Right" VerticalAlignment="Center" />
         <TextBox x:Name="effectconf_bits_cost" Height="20" Width="80" Grid.Row="6" Grid.Column="2"
