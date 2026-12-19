@@ -214,6 +214,8 @@ namespace ConfigApp
                     json["weightMult"] = effectData.WeightMult;
                 if (effectData.CustomName is not null)
                     json["customName"] = effectData.CustomName;
+                if (effectData.BitsCost is not null)
+                    json["bitsCost"] = effectData.BitsCost;
 
                 OptionsManager.EffectsFile.WriteValue(effectId, json);
             }

@@ -51,6 +51,7 @@ namespace EffectConfig
 		};
 
 		std::string valueEffectName;
+		int BitsCost = 0;
 	};
 
 	inline ConfigValues GetConfigValuesIni(OptionsFile &effectsFile, std::string_view effectId)
@@ -115,6 +116,7 @@ namespace EffectConfig
 			configValues.Values.TimedType          = static_cast<EffectTimedType>(GetIfPresent(value, "timedType", -1));
 			configValues.Values.WeightMult         = GetIfPresent(value, "weightMult", 0);
 			configValues.valueEffectName           = GetIfPresent(value, "customName", std::string());
+			configValues.BitsCost                  = GetIfPresent(value, "bitsCost", 0);
 		}
 
 		return configValues;
@@ -165,6 +167,7 @@ namespace EffectConfig
 #else
 		effectData.ShortcutKeycode = configValues.Values.ShortcutKeycode;
 #endif
+		effectData.BitsCost = configValues.BitsCost;
 		if (!configValues.valueEffectName.empty())
 			effectData.CustomName = configValues.valueEffectName;
 		effectData.Id            = { std::string(effectMetadata.Id) };

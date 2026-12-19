@@ -9,6 +9,9 @@ namespace ConfigApp.Tabs.Voting
         private TextBox? m_ChannelName = null;
         private TextBox? m_UserName = null;
         private PasswordBox? m_Token = null;
+        private CheckBox? m_EnableBits = null;
+        private TextBox? m_BitsRandomEffectCost = null;
+        private TextBox? m_BitsMaxEffectsPerCheer = null;
 
         private void SetElementsEnabled(bool state)
         {
@@ -18,6 +21,12 @@ namespace ConfigApp.Tabs.Voting
                 m_UserName.IsEnabled = state;
             if (m_Token is not null)
                 m_Token.IsEnabled = state;
+            if (m_EnableBits is not null)
+                m_EnableBits.IsEnabled = state;
+            if (m_BitsRandomEffectCost is not null)
+                m_BitsRandomEffectCost.IsEnabled = state;
+            if (m_BitsMaxEffectsPerCheer is not null)
+                m_BitsMaxEffectsPerCheer.IsEnabled = state;
         }
 
         protected override void InitContent()
@@ -62,6 +71,14 @@ namespace ConfigApp.Tabs.Voting
                 Width = 120f,
                 Height = 20f
             });
+            PopRow();
+
+            PushRowSpacedPair("Enable effects from bits cheers",
+                m_EnableBits = Utils.GenerateCommonCheckBox());
+            PushRowSpacedPair("Bits per random effect (0 = off)", m_BitsRandomEffectCost = Utils.GenerateCommonNumericOnlyTextBox());
+            PopRow();
+
+            PushRowSpacedPair("Max random effects per cheer (0 = no limit)", m_BitsMaxEffectsPerCheer = Utils.GenerateCommonNumericOnlyTextBox());
 
             SetElementsEnabled(false);
         }
@@ -79,6 +96,12 @@ namespace ConfigApp.Tabs.Voting
                 m_UserName.Text = OptionsManager.VotingFile.ReadValue<string>("TwitchUserName");
             if (m_Token is not null)
                 m_Token.Password = OptionsManager.VotingFile.ReadValue<string>("TwitchChannelOAuth");
+            if (m_EnableBits is not null)
+                m_EnableBits.IsChecked = OptionsManager.VotingFile.ReadValue("TwitchBitsEnable", false);
+            if (m_BitsRandomEffectCost is not null)
+                m_BitsRandomEffectCost.Text = $"{OptionsManager.VotingFile.ReadValue("TwitchBitsRandomEffectCost", 100)}";
+            if (m_BitsMaxEffectsPerCheer is not null)
+                m_BitsMaxEffectsPerCheer.Text = $"{OptionsManager.VotingFile.ReadValue("TwitchBitsMaxEffectsPerCheer", 20)}";
         }
 
         public override void OnSaveValues()
@@ -87,6 +110,9 @@ namespace ConfigApp.Tabs.Voting
             OptionsManager.VotingFile.WriteValue("TwitchChannelName", m_ChannelName?.Text);
             OptionsManager.VotingFile.WriteValue("TwitchUserName", m_UserName?.Text);
             OptionsManager.VotingFile.WriteValue("TwitchChannelOAuth", m_Token?.Password);
+            OptionsManager.VotingFile.WriteValue("TwitchBitsEnable", m_EnableBits?.IsChecked);
+            OptionsManager.VotingFile.WriteValueAsInt("TwitchBitsRandomEffectCost", m_BitsRandomEffectCost?.Text);
+            OptionsManager.VotingFile.WriteValueAsInt("TwitchBitsMaxEffectsPerCheer", m_BitsMaxEffectsPerCheer?.Text);
         }
     }
 }

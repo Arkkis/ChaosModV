@@ -343,6 +343,11 @@ bool Voting::Init()
 	m_EnableRandomEffectVoteable = g_OptionsManager.GetVotingValue(
 	    { "RandomEffectVoteableEnable", "TwitchRandomEffectVoteableEnable" }, OPTION_DEFAULT_TWITCH_RANDOM_EFFECT);
 
+	m_BitsRandomEffectCost =
+	    g_OptionsManager.GetVotingValue({ "TwitchBitsRandomEffectCost" }, OPTION_DEFAULT_TWITCH_BITS_RANDOM_EFFECT_COST);
+	m_BitsMaxEffectsPerCheer = g_OptionsManager.GetVotingValue({ "TwitchBitsMaxEffectsPerCheer" },
+	                                                           OPTION_DEFAULT_TWITCH_BITS_MAX_EFFECTS_PER_CHEER);
+
 	STARTUPINFO startupInfo      = {};
 	PROCESS_INFORMATION procInfo = {};
 
@@ -431,6 +436,12 @@ void Voting::HandleMsg(std::string_view message)
 					}
 				}
 			}
+			else if (identifier == "bits")
+			{
+				int bits             = receivedJSON["Bits"];
+				std::string userName = receivedJSON.value("Username", std::string());
+				HandleBits(bits, userName);
+			}
 			else if (identifier == "error")
 			{
 				std::string message = receivedJSON["Message"];
@@ -438,6 +449,43 @@ void Voting::HandleMsg(std::string_view message)
 			}
 		}
 	}
+}
+
+void Voting::HandleBits(int bits, const std::string &userName)
+{
+	if (bits <= 0 || !ComponentExists<EffectDispatcher>())
+		return;
+
+	auto suffix = userName.empty() ? (std::ostringstream() << "(" << bits << " bits)").str()
+	                               : (std::ostringstream() << "(" << userName << ", " << bits << " bits)").str();
+
+	// An exact match on an effect's bits cost dispatches that effect (random pick if several share the cost)
+	std::vector<EffectIdentifier> exactMatches;
+	for (const auto &effectData : GetFilteredEnabledEffects())
+		if (effectData->BitsCost > 0 && effectData->BitsCost == bits)
+			exactMatches.push_back(effectData->Id);
+
+	if (!exactMatches.empty())
+	{
+		const auto &effectId =
+		    exactMatches[g_RandomNoDeterm.GetRandomInt(0, static_cast<int>(exactMatches.size()) - 1)];
+		LOG("Bits: " << userName << " cheered " << bits << ", dispatching " << effectId.Id());
+		GetComponent<EffectDispatcher>()->DispatchEffect(effectId, EffectDispatcher::DispatchEffectFlag_None, suffix);
+
+		return;
+	}
+
+	// Otherwise every full multiple of the random effect cost buys one random effect
+	if (m_BitsRandomEffectCost <= 0)
+		return;
+
+	int count = bits / m_BitsRandomEffectCost;
+	if (m_BitsMaxEffectsPerCheer > 0)
+		count = std::min(count, m_BitsMaxEffectsPerCheer);
+
+	LOG("Bits: " << userName << " cheered " << bits << ", dispatching " << count << " random effect(s)");
+	for (int i = 0; i < count; i++)
+		GetComponent<EffectDispatcher>()->DispatchRandomEffect(EffectDispatcher::DispatchEffectFlag_None, suffix);
 }
 
 std::string Voting::GetPipeJson(std::string_view identifier, std::vector<std::string> params)

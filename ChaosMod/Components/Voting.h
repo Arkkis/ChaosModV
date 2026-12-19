@@ -62,6 +62,11 @@ class Voting : public Component
 
 	VotingMode m_VotingModeOverride                    = VotingMode::None;
 
+	int m_BitsRandomEffectCost                         = 0;
+	int m_BitsMaxEffectsPerCheer                       = 0;
+
+	void HandleBits(int bits, const std::string &userName);
+
   public:
 	Voting();
 

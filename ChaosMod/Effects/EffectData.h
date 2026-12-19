@@ -25,6 +25,7 @@ class EffectData
 	float WeightMult                  = 5.f;
 	float CustomTime                  = -1.f;
 	int ShortcutKeycode               = 0;
+	int BitsCost                      = 0; // Twitch cheer of exactly this many bits dispatches this effect
 	EffectTimedType TimedType         = EffectTimedType::NotTimed;
 	EffectCategory Category           = EffectCategory::None;
 	EffectConditionType ConditionType = EffectConditionType::None;

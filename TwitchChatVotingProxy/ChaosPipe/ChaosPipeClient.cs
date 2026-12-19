@@ -61,6 +61,19 @@ namespace TwitchChatVotingProxy.ChaosPipe
             }
         }
 
+        public class BitsObject
+        {
+            public string Identifier { get; } = "bits";
+            public int Bits { get; }
+            public string Username { get; }
+
+            public BitsObject(int bits, string username)
+            {
+                Bits = bits;
+                Username = username;
+            }
+        }
+
         public class ErrorObject
         {
             public string Identifier { get; } = "error";
@@ -281,6 +294,14 @@ namespace TwitchChatVotingProxy.ChaosPipe
         private void SendHeartBeat()
         {
             SendMessageToPipe("ping");
+        }
+        /// <summary>
+        /// Forwards a bits cheer to the mod, which decides which effect(s) to dispatch
+        /// </summary>
+        public void SendBits(int bits, string username)
+        {
+            m_Logger.Information($"Forwarding cheer of {bits} bits from {username} to mod");
+            SendMessageToPipe(JsonConvert.SerializeObject(new BitsObject(bits, username)));
         }
         /// <summary>
         /// Sends an error message to the mod and stops voting mode

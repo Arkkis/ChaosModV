@@ -78,6 +78,7 @@ namespace ConfigApp
                 ? (m_EffectData.ExcludedFromVoting.Value ? 2 : 1) : 0;
 
             effectconf_effect_custom_name.Text = m_EffectData.CustomName;
+            effectconf_bits_cost.Text = m_EffectData.BitsCost > 0 ? $"{m_EffectData.BitsCost}" : "";
             effectconf_effect_custom_name.TextChanged += OnCustomEffectNameTextFieldTextChanged;
 
             if (!string.IsNullOrWhiteSpace(effectId))
@@ -277,6 +278,7 @@ namespace ConfigApp
                 _ => null,
             };
             m_EffectData.CustomName = effectconf_effect_custom_name.Text.Trim().Length > 0 ? effectconf_effect_custom_name.Text.Trim() : null;
+            m_EffectData.BitsCost = int.TryParse(effectconf_bits_cost.Text, out int bitsCost) && bitsCost > 0 ? bitsCost : null;
             m_EffectData.ShortcutKeycode = effectconf_effect_shortcut_enable.IsChecked.GetValueOrDefault(false) ? m_EffectShortcut : null;
 
             return m_EffectData;

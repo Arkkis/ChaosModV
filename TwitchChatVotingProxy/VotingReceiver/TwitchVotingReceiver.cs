@@ -21,6 +21,7 @@ namespace TwitchChatVotingProxy.VotingReceiver
         private readonly string? m_ChannelName = null;
         private readonly string? m_OAuth = null;
         private readonly string? m_UserName = null;
+        private readonly bool m_EnableBits = false;
 
         private TwitchClient? m_Client = null;
         private readonly ChaosPipeClient m_ChaosPipe;
@@ -33,6 +34,7 @@ namespace TwitchChatVotingProxy.VotingReceiver
             m_ChannelName = config.ReadValue<string>("TwitchChannelName");
             m_OAuth = config.ReadValue<string>("TwitchChannelOAuth");
             m_UserName = config.ReadValue<string>("TwitchUserName");
+            m_EnableBits = config.ReadValue("TwitchBitsEnable", false);
 
             m_ChaosPipe = chaosPipe;
         }
@@ -159,6 +161,20 @@ namespace TwitchChatVotingProxy.VotingReceiver
         private void OnMessageReceived(object? sender, OnMessageReceivedArgs e)
         {
             var chatMessage = e.ChatMessage;
+
+            if (m_EnableBits)
+            {
+                if (chatMessage.Bits > 0)
+                {
+                    m_ChaosPipe.SendBits(chatMessage.Bits, chatMessage.DisplayName);
+                }
+                else if (chatMessage.IsBroadcaster && chatMessage.Message.StartsWith("!testbits ", StringComparison.OrdinalIgnoreCase)
+                    && int.TryParse(chatMessage.Message[10..].Trim(), out int testBits) && testBits > 0)
+                {
+                    // Lets the broadcaster simulate a cheer without spending bits
+                    m_ChaosPipe.SendBits(testBits, chatMessage.DisplayName);
+                }
+            }
 
             var evnt = new OnMessageArgs
             {

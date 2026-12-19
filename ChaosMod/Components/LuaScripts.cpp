@@ -876,6 +876,13 @@ LuaScripts::ParseScript(std::string scriptName, const std::string &script, Parse
 	catch (nlohmann::json::exception &)
 	{
 	}
+	try
+	{
+		effectData.BitsCost = settingOverrides["BitsCost"];
+	}
+	catch (nlohmann::json::exception &)
+	{
+	}
 
 	try
 	{

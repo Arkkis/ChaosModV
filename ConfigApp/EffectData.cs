@@ -46,5 +46,6 @@ namespace ConfigApp
         public bool? ExcludedFromVoting;
         public string? CustomName;
         public int? ShortcutKeycode;
+        public int? BitsCost;
     }
 }
